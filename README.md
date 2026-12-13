@@ -1,1 +1,3 @@
-# c7x2kq9m
+# Chess training
+
+Personal practice app.
