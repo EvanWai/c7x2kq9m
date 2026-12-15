@@ -90,7 +90,7 @@ body.focus .right{display:none}body.focus .wrap{grid-template-columns:minmax(0,m
 <button class="cb" id="last" aria-label="Go to end">&#x23ED;</button>
 <button class="cb" id="flip" aria-label="Flip board" title="Flip board">&#8645;</button>
 </div>
-<p class="tip"><b style="color:var(--blue)">Blue moves</b> in the notes light up on the board. Drag pieces to analyse. Arrow keys step. Right-click drag draws arrows.</p>
+<p class="tip"><b style="color:var(--blue)">Blue moves</b> in the notes: hover to see them, click to play them on the board. Drag pieces to analyse. Arrow keys step. Right-click drag draws arrows.</p>
 </section>
 <style>
 .right{display:flex;flex-direction:column;gap:14px}
@@ -228,9 +228,11 @@ function mark(html){return String(html).replace(SANRE,(all,pre,san)=>{const isSq
  const disp=/^[KQRBN]/.test(san)?figPc(san[0])+san.slice(1):san;return `<span class="mref" tabindex="0" data-mv="${san}" title="${esc(plainWords(san))}">${pre||''}${disp}</span>`})}
 const fmt=t=>mark(esc(String(t==null?'':t).replace(/!\./g,'!')));
 function prevPos(){if(ana&&ana.idx>0)return ana.nodes[ana.idx-1].fen;if(LV&&LV.st>0&&!PUZ)return LV.steps[LV.st-1].ff;return null}
-function refFind(san){const cands=[M.pos&&M.pos(),prevPos()].filter(f=>f&&f.includes(' '));const tryF=f=>{const c=mkC(f);return c?c.move(san.replace(/[+#]/g,''),{sloppy:true}):null};
+function refFind(san,full){const cands=[M.pos&&M.pos(),prevPos()].filter(f=>f&&f.includes(' '));const tryF=f=>{const c=mkC(f);const m=c?c.move(san.replace(/[+#]/g,''),{sloppy:true}):null;return m?(full?{m,after:c.fen()}:m):null};
  for(const f of cands){const m=tryF(f);if(m)return m}
  for(const f of cands){const p=f.split(' ');p[1]=p[1]==='w'?'b':'w';p[3]='-';const m=tryF(p.join(' '));if(m)return m}return null}
+let PREV=false;function previewRef(el){if(!el.dataset.mv)return;const r=refFind(el.dataset.mv,true);if(!r)return;stopLive();PREV=true;draw(r.after,VIEW.fl!==flipX,{f:r.m.from,t:r.m.to,anim:true});sfx(r.m.captured?'cap':'move');$("bstat").innerHTML=`Showing ${fig(el.dataset.mv)} on the board <button class="cb sm" id="prevback">\u21BA Back</button>`;$("prevback").onclick=endPreview}
+function endPreview(){if(!PREV)return;PREV=false;$("bstat").textContent='';M.redraw()}
 function showRef(el){const H=$("harr");if(!el){H.innerHTML='';return}const fl=VIEW.fl;const box=sq=>{const[x,y]=xy(sq,fl);return `<rect x="${x+.04}" y="${y+.04}" width=".92" height=".92" fill="rgba(40,110,220,.28)" stroke="rgba(40,110,220,.95)" stroke-width=".07" rx=".08"/>`};
  if(el.dataset.sq){H.innerHTML=box(el.dataset.sq);return}const m=refFind(el.dataset.mv);if(!m){H.innerHTML='';return}H.innerHTML=box(m.from)+box(m.to)+arrow(m.from,m.to,fl,"rgba(40,110,220,.9)","hr")}
 const RIGHT=document.getElementById('right');
@@ -238,7 +240,7 @@ RIGHT.addEventListener('mouseover',e=>{const r=e.target.closest('.mref,.sref');i
 RIGHT.addEventListener('mouseout',e=>{const r=e.target.closest('.mref,.sref');if(r&&!r.contains(e.relatedTarget))showRef(null)});
 RIGHT.addEventListener('focusin',e=>{const r=e.target.closest('.mref,.sref');if(r)showRef(r)});
 RIGHT.addEventListener('focusout',e=>{if(e.target.closest('.mref,.sref'))showRef(null)});
-RIGHT.addEventListener('click',e=>{const r=e.target.closest('.mref,.sref');if(r)showRef(r)});
+RIGHT.addEventListener('click',e=>{const r=e.target.closest('.mref,.sref');if(!r)return;if(r.dataset.mv)previewRef(r);else showRef(r)});
 /* ======================= board ======================= */
 function parse(f){return f.split(' ')[0].split("/").map(r=>{const a=[];for(const c of r){if(/\d/.test(c))for(let k=0;k<+c;k++)a.push("");else a.push(c)}return a})}
 function xy(sq,fl){const f="abcdefgh".indexOf(sq[0]),r=+sq[1];return fl?[7-f,r-1]:[f,8-r]}
@@ -273,7 +275,7 @@ BW.addEventListener("contextmenu",e=>e.preventDefault());
 /* ======================= board input (shared) ======================= */
 let drag=null;
 function pieceAt(ff,sq){const g=parse(ff);const f="abcdefgh".indexOf(sq[0]),r=8-(+sq[1]);return g[r][f]}
-BW.addEventListener("pointerdown",e=>{
+BW.addEventListener("pointerdown",e=>{if(PREV&&e.button===0){endPreview();return}
  if(e.button===2){downSq=cell(e);return}if(e.button!==0)return;
  marks=[];drawMarks();const c=cell(e);if(!c)return;const sq=sqName(c[0],c[1],VIEW.fl);
  if(M.onSquare){M.onSquare(sq);return}
@@ -309,24 +311,25 @@ async function gradeNode(n){
  const toM=cp=>mover==='w'?cp:-cp;const wb=wp(toM(b.lines[0].cp));const al=a.lines[0];let wa=al?wp(toM(al.cp)):wb;const c=mkC(n.fen);if(c&&c.in_checkmate())wa=100;
  const drop=Math.max(0,wb-wa);const isBest=n.san===bestSan;const gap=b.lines[1]?wb-wp(toM(b.lines[1].cp)):0;
  const g=isBest?(gap>=10&&wb<92?'Great':'Best'):drop<2?'Excellent':drop<5?'Good':drop<10?'Inaccuracy':drop<20?'Mistake':'Blunder';
- const info={wb,wa,bestSan,bestDesc:describe(n.before,bestSan),played:describe(n.before,n.san)};
- if(al&&al.pv&&al.pv.length&&!(c&&c.in_checkmate())){const rs=pvSan(n.fen,al.pv,6);info.reply=rs[0];info.replyDesc=describe(n.fen,rs[0]);const k=capsAlong(n.fen,al.pv,6);const opp=mover==='w'?'b':'w';info.lost=sumv(k.r[opp])-sumv(k.r[mover]);info.theyWin=k.r[opp];info.youWin=k.r[mover];info.mate=k.mate}
+ const info={wb,wa,bestSan,bestU,bestPv:b.lines[0].pv,bestDesc:describe(n.before,bestSan),played:describe(n.before,n.san)};
+ if(al&&al.pv&&al.pv.length&&!(c&&c.in_checkmate())){const rs=pvSan(n.fen,al.pv,6);info.reply=rs[0];info.replyPv=al.pv;info.story=lineStory(n.fen,al.pv,8);info.replyDesc=describe(n.fen,rs[0]);const k=capsAlong(n.fen,al.pv,6);const opp=mover==='w'?'b':'w';info.lost=sumv(k.r[opp])-sumv(k.r[mover]);info.theyWin=k.r[opp];info.youWin=k.r[mover];info.mate=k.mate}
  if(!isBest){const k2=capsAlong(n.before,b.lines[0].pv,6);info.gain=sumv(k2.r[mover])-sumv(k2.r[mover==='w'?'b':'w']);info.gainList=k2.r[mover]}
  n.grade=g;n.info=info;if(ana&&ana.nodes.includes(n))renderAna()}
 function renderAna(anim,selOnly){const n=ana.nodes[ana.idx];
- draw(n.fen,ana.fl!==flipX?true:false,{f:n.from,t:n.to,anim,g:n.grade&&n.grade!=='?'?n.grade:null,wp:50,e:'…',noarrow:true});
+ draw(n.fen,ana.fl!==flipX?true:false,{f:n.from,t:n.to,anim,g:n.grade&&n.grade!=='?'?n.grade:null,wp:50,e:'…',noarrow:true,bf:n.info&&n.info.bestU&&n.grade!=='Best'&&n.grade!=='Great'?n.info.bestU.slice(0,2):null,bt:n.info&&n.info.bestU&&n.grade!=='Best'&&n.grade!=='Great'?n.info.bestU.slice(2,4):null});
  if(selOnly)return;setCtl(true);$("next").innerHTML="Next &#9654;";$("bstat").textContent="";
  let h=`<div class="bar an"><span>Analysis mode · moves here aren't saved</span><button id="aback">Back to where I was</button></div><div class="card"><div class="row"><p class="mv">${n.san?fig((n.color==='w'?n.num+'.':n.num+'...')+n.san):'Starting position'}</p>${n.grade&&n.grade!=='?'?grb(n.grade):''}</div>${n.san?`<p class="plain">${esc(plainWords(n.san))}</p>`:''}`;
- if(n.san){if(!n.grade)h+=`<p class="cm">Checking your move…</p>`;else if(n.info&&n.info.note)h+=`<p class="cm">${esc(n.info.note)}</p>`;else{const i=n.info;const bad=['Inaccuracy','Mistake','Blunder'].includes(n.grade);
-   h+=`<div class="xs"><div><b>Grade</b><span>${grb(n.grade)} ${n.color==='w'?'White':'Black'}'s winning chances: ${Math.round(i.wb)}% → ${Math.round(i.wa)}%</span></div><div><b>Move</b><span>${esc(n.san)}: ${fmt(i.played)}.</span></div>`;
-   if(n.grade==='Best'||n.grade==='Great')h+=`<div><b>Verdict</b><span>The engine's top move.${n.grade==='Great'?' It was the only good move.':''}</span></div>`;
-   else h+=`<div><b>Engine's best</b><span>${fmt(i.bestSan)}: ${fmt(i.bestDesc)}.${i.gain>=1?' It wins '+esc(plist(i.gainList))+'.':''}</span></div>`;
-   if(i.reply){let t=`The best answer is ${i.reply}, which ${i.replyDesc}.`;if(i.mate)t+=' That leads to checkmate.';else if(i.lost>=1)t+=` Soon it wins ${plist(i.theyWin)}${i.youWin.length?', and only '+plist(i.youWin)+' comes back':''}.`;h+=`<div><b>${bad?'The problem':'Best reply'}</b><span>${fmt(t)}</span></div>`}
-   h+=`</div>`}}
- h+=`<p class="tip" id="engl"></p><div class="list">${ana.nodes.map((x,i)=>i===0?`<button data-a="0" class="${ana.idx===0?'on':''}">Start</button>`:`<button data-a="${i}" class="${i===ana.idx?'on':''}" style="${x.grade&&GC[x.grade]&&i!==ana.idx?`color:${GC[x.grade]};font-weight:700`:''}">${fig((x.color==='w'?x.num+'.':x.num+'...')+x.san)}</button>`).join('')}</div><p class="tip">You play both sides. Click a move to go back to it.</p></div>`;
- $("right").innerHTML=h+chatHTML();bindChat();$("aback").onclick=exitAnalysis;
+ if(n.san){if(!n.grade)h+=`<p class="cm">Checking your move…</p>`;else if(n.info&&n.info.note)h+=`<p class="cm">${esc(n.info.note)}</p>`;else{const i=n.info;const me=n.color==='w'?'White':'Black',them=n.color==='w'?'Black':'White';const best=n.grade==='Best'||n.grade==='Great';const bad=['Inaccuracy','Mistake','Blunder'].includes(n.grade);
+   const verdict=best?`✓ This is ${me}'s best move here.${n.grade==='Great'?' It was the only good move.':''}`:bad?(n.grade==='Inaccuracy'?`Not the best. <b>${fmt(i.bestSan)}</b> (green arrow) was better for ${me}.`:`✗ ${n.grade}: ${fmt(i.story||'it gives the opponent a big chance.')}`):`👍 A good move for ${me}. The engine slightly prefers <b>${fmt(i.bestSan)}</b> (green arrow).`;
+   h+=`<p class="cm" style="font-size:17px;font-weight:700">${verdict}</p><div class="xs">
+   <div><b>${me} played</b><span>${fmt(n.san)}: ${me} ${fmt(i.played)}.</span></div>
+   ${best?'':`<div><b>Better for ${me}</b><span>${fmt(i.bestSan)}: ${me} ${fmt(i.bestDesc)}.${i.gain>=1?' It wins '+esc(plist(i.gainList))+'.':''}<br><button class="altb sm2" id="ashowbest">▶ Show me</button></span></div>`}
+   ${i.reply?`<div><b>${them}'s best answer</b><span>${fmt(i.reply)}: ${them} ${fmt(i.replyDesc)}.${i.mate?' That leads to checkmate.':''}<br><button class="punb sm2" id="ashowreply">▶ Show me</button></span></div>`:''}
+   <div><b>${me}'s chances</b><span>${Math.round(i.wb)}% → <b>${Math.round(i.wa)}%</b> <span class="tip">(50% = equal)</span></span></div></div><p class="tip" id="acap"></p>`}}
+h+=`<p class="tip" id="engl"></p><div class="list">${ana.nodes.map((x,i)=>i===0?`<button data-a="0" class="${ana.idx===0?'on':''}">Start</button>`:`<button data-a="${i}" class="${i===ana.idx?'on':''}" style="${x.grade&&GC[x.grade]&&i!==ana.idx?`color:${GC[x.grade]};font-weight:700`:''}">${fig((x.color==='w'?x.num+'.':x.num+'...')+x.san)}</button>`).join('')}</div><p class="tip">You play both sides. Click a move to go back to it.</p></div>`;
+ $("right").innerHTML=h+chatHTML();bindChat();$("aback").onclick=exitAnalysis;const fl0=ana.fl!==flipX;const bb=$("ashowbest");if(bb&&n.info)bb.onclick=()=>{stopLive();playLine(n.before,n.info.bestPv,fl0,'acap',()=>{const c=$("acap");if(c)c.innerHTML+=' <button class="cb sm" id="aret">\u21BA Back</button>';const r=$("aret");if(r)r.onclick=()=>renderAna()})};const br=$("ashowreply");if(br&&n.info&&n.info.replyPv)br.onclick=()=>{stopLive();playLine(n.fen,n.info.replyPv,fl0,'acap',()=>{const c=$("acap");if(c)c.innerHTML+=' <button class="cb sm" id="aret">\u21BA Back</button>';const r=$("aret");if(r)r.onclick=()=>renderAna()})};
  $("right").querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ana.idx=+b.dataset.a;renderAna()});
- liveEngine(n.fen,true,"engl")}
+ liveEngine(n.fen,!(n.info&&n.info.bestU&&n.grade!=="Best"&&n.grade!=="Great"),"engl")}
 /* ======================= nav state ======================= */
 const TABS=[["today","Today"],["play","Play"],["games","My games"],["openings","Openings"],["puzzles","Puzzles"],["train","Train"],["lessons","Lessons"]];
 let tab="today",RENDER=()=>{};
