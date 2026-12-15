@@ -260,12 +260,13 @@ function draw(fen,fl,o={}){fl=fl!==flipX;VIEW={fen,fl};const g=parse(fen);const 
  let a="";if(o.f&&!o.noarrow)a+=arrow(o.f,o.t,fl,"rgba(212,147,43,.85)","ho");if(o.bf)a+=arrow(o.bf,o.bt,fl,"rgba(30,150,60,.9)","hg");$("arr").innerHTML=a;
  marks=[];drawMarks();$("harr").innerHTML="";
  let ic="";if(o.g&&o.t&&GSYM[o.g]){const[a2,b2]=xy(o.t,fl);ic=`<div class="ic" style="left:${a2*12.5}%;top:${b2*12.5}%"><b style="background:${GC[o.g]}">${GSYM[o.g]}</b></div>`}$("ico").innerHTML=ic;
- setEval(o.wp,o.e,fl)}
+ let w0=o.wp,e0=o.e;if(e0==='…'&&LASTEV.fen===fen){w0=LASTEV.w;e0=LASTEV.e}setEval(w0,e0,fl)}
+let LASTEV={fen:'',w:50,e:''};
 const cpOf=w=>{const y=Math.min(.9999,Math.max(.0001,w/100));return Math.max(-1500,Math.min(1500,-Math.log(1/y-1)/0.00368208))};
 function setEval(w,e,fl){const ev=$("evb");if(w==null){ev.style.visibility="hidden";return}if(!e||!String(e).trim()){const c=cpOf(w);e=Math.abs(c)>=1400?(c>0?"M":"-M"):((c>0?"+":"")+(c/100).toFixed(1))}ev.style.visibility="visible";ev.classList.toggle("fl",!!fl);$("evw").style.height=w+"%";$("evt").textContent=(e||"").replace("+","");const wa=w>=50,bot=wa!==!!fl;$("evt").style.cssText=(bot?"bottom:4px;top:auto;":"top:4px;bottom:auto;")+(wa?"color:#111":"color:#f2f2f2")}
 function setBestArrow(uci){const A=$("arr");A.querySelectorAll('.best').forEach(n=>n.remove());if(!uci)return;const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','best');g.innerHTML=arrow(uci.slice(0,2),uci.slice(2,4),VIEW.fl,"rgba(30,150,60,.85)","hb");A.appendChild(g)}
 function liveEngine(fen,showBest,el){const tok=++liveTok;if(!fen||!fen.includes(' '))return;
- analyse(fen,E.fast?18:14,1,j=>{if(tok!==liveTok)return;const l=j.lines[0];if(!l)return;setEval(wp(l.cp),fmtEv(l),VIEW.fl);if(showBest)setBestArrow(l.pv[0]);const x=el&&$(el);if(x)x.textContent=`Engine (depth ${l.depth}): ${fmtEv(l)} · best ${sanOf(fen,l.pv[0])} · ${pvSan(fen,l.pv,5).join(' ')}`},true).then(r=>{if(tok!==liveTok||!r)return;const l=r.lines[0];if(!l)return;setEval(wp(l.cp),fmtEv(l),VIEW.fl);if(showBest)setBestArrow(l.pv[0])})}
+ analyse(fen,E.fast?18:14,1,j=>{if(tok!==liveTok)return;const l=j.lines[0];if(!l||l.depth<(E.fast?10:6))return;LASTEV={fen,w:wp(l.cp),e:fmtEv(l)};setEval(wp(l.cp),fmtEv(l),VIEW.fl);if(showBest)setBestArrow(l.pv[0]);const x=el&&$(el);if(x)x.textContent=`Engine (depth ${l.depth}): ${fmtEv(l)} · best ${sanOf(fen,l.pv[0])} · ${pvSan(fen,l.pv,5).join(' ')}`},true).then(r=>{if(tok!==liveTok||!r)return;const l=r.lines[0];if(!l)return;LASTEV={fen,w:wp(l.cp),e:fmtEv(l)};setEval(wp(l.cp),fmtEv(l),VIEW.fl);if(showBest)setBestArrow(l.pv[0])})}
 /* right-click arrows */
 const COL={d:"rgba(255,170,0,.85)",s:"rgba(21,120,27,.85)",c:"rgba(214,40,40,.85)",a:"rgba(40,110,220,.85)"};let downSq=null;
 const BW=$("bw");
