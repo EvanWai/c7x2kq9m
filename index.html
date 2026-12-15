@@ -312,7 +312,7 @@ async function gradeNode(n){
  const drop=Math.max(0,wb-wa);const isBest=n.san===bestSan;const gap=b.lines[1]?wb-wp(toM(b.lines[1].cp)):0;
  const g=isBest?(gap>=10&&wb<92?'Great':'Best'):drop<2?'Excellent':drop<5?'Good':drop<10?'Inaccuracy':drop<20?'Mistake':'Blunder';
  const info={wb,wa,bestSan,bestU,bestPv:b.lines[0].pv,bestDesc:describe(n.before,bestSan),played:describe(n.before,n.san)};
- if(al&&al.pv&&al.pv.length&&!(c&&c.in_checkmate())){const rs=pvSan(n.fen,al.pv,6);info.reply=rs[0];info.replyPv=al.pv;info.story=lineStory(n.fen,al.pv,8);info.replyDesc=describe(n.fen,rs[0]);const k=capsAlong(n.fen,al.pv,6);const opp=mover==='w'?'b':'w';info.lost=sumv(k.r[opp])-sumv(k.r[mover]);info.theyWin=k.r[opp];info.youWin=k.r[mover];info.mate=k.mate}
+ if(al&&al.pv&&al.pv.length&&!(c&&c.in_checkmate())){const rs=pvSan(n.fen,al.pv,6);info.reply=rs[0];info.replyPv=al.pv;info.story=lineStory(n.fen,al.pv,12);info.replyDesc=describe(n.fen,rs[0]);const k=capsAlong(n.fen,al.pv,6);const opp=mover==='w'?'b':'w';info.lost=sumv(k.r[opp])-sumv(k.r[mover]);info.theyWin=k.r[opp];info.youWin=k.r[mover];info.mate=k.mate}
  if(!isBest){const k2=capsAlong(n.before,b.lines[0].pv,6);info.gain=sumv(k2.r[mover])-sumv(k2.r[mover==='w'?'b':'w']);info.gainList=k2.r[mover]}
  n.grade=g;n.info=info;if(ana&&ana.nodes.includes(n))renderAna()}
 function renderAna(anim,selOnly){const n=ana.nodes[ana.idx];
@@ -320,7 +320,7 @@ function renderAna(anim,selOnly){const n=ana.nodes[ana.idx];
  if(selOnly)return;setCtl(true);$("next").innerHTML="Next &#9654;";$("bstat").textContent="";
  let h=`<div class="bar an"><span>Analysis mode · moves here aren't saved</span><button id="aback">Back to where I was</button></div><div class="card"><div class="row"><p class="mv">${n.san?fig((n.color==='w'?n.num+'.':n.num+'...')+n.san):'Starting position'}</p>${n.grade&&n.grade!=='?'?grb(n.grade):''}</div>${n.san?`<p class="plain">${esc(plainWords(n.san))}</p>`:''}`;
  if(n.san){if(!n.grade)h+=`<p class="cm">Checking your move…</p>`;else if(n.info&&n.info.note)h+=`<p class="cm">${esc(n.info.note)}</p>`;else{const i=n.info;const me=n.color==='w'?'White':'Black',them=n.color==='w'?'Black':'White';const best=n.grade==='Best'||n.grade==='Great';const bad=['Inaccuracy','Mistake','Blunder'].includes(n.grade);
-   const verdict=best?`✓ This is ${me}'s best move here.${n.grade==='Great'?' It was the only good move.':''}`:bad?(n.grade==='Inaccuracy'?`Not the best. <b>${fmt(i.bestSan)}</b> (green arrow) was better for ${me}.`:`✗ ${n.grade}: ${fmt(i.story||'it gives the opponent a big chance.')}`):`👍 A good move for ${me}. The engine slightly prefers <b>${fmt(i.bestSan)}</b> (green arrow).`;
+   const verdict=best?`✓ This is ${me}'s best move here.${n.grade==='Great'?' It was the only good move.':''}`:bad?(n.grade==='Inaccuracy'?`Inaccuracy: ${fmt(i.story||'')} <b>${fmt(i.bestSan)}</b> (green arrow) was better for ${me}.`:`✗ ${n.grade}: ${fmt(i.story||'it gives the opponent a big chance.')}`):`👍 A good move for ${me}. The engine slightly prefers <b>${fmt(i.bestSan)}</b> (green arrow).`;
    h+=`<p class="cm" style="font-size:17px;font-weight:700">${verdict}</p><div class="xs">
    <div><b>${me} played</b><span>${fmt(n.san)}: ${me} ${fmt(i.played)}.</span></div>
    ${best?'':`<div><b>Better for ${me}</b><span>${fmt(i.bestSan)}: ${me} ${fmt(i.bestDesc)}.${i.gain>=1?' It wins '+esc(plist(i.gainList))+'.':''}<br><button class="altb sm2" id="ashowbest">▶ Show me</button></span></div>`}
@@ -548,7 +548,7 @@ function retry(i){const R=D.retry[i];const rs=store.get('retry_ok',{});let tries
   $("rshow").onclick=()=>{draw(R.ff,R.flip,{bf:R.bestUci.slice(0,2),bt:R.bestUci.slice(2,4)});ui(`<b>${fmt(R.bestSan)}</b>. ${R.xs?fmt(R.xs.better+' '+R.xs.why):''}`)};
   $("rgame").onclick=()=>{setTab('games');openGame(R.gi,R.st)};const n=$("rnext");if(n)n.onclick=()=>{const d=nextDue();retry(d===i?(i+1)%D.retry.length:d)}};
  M={pos:()=>R.ff,redraw:()=>draw(R.ff,R.flip),onSquare:null,side:R.ff.split(' ')[1],onMove:async(m,f)=>{if(checking)return;const u=m.from+m.to;let ok=u===R.bestUci.slice(0,4);let note='',bad='';const same=R.played.replace(/^\d+\.(\.\.)?/,'').replace(/[+#?!]/g,'')===m.san.replace(/[+#]/g,'');
-  if(!ok&&E.ok){checking=true;ui('Checking with the engine…');const b=await analyse(R.ff,12,1),a=await analyse(f,12,1);checking=false;if(b&&a&&b.lines[0]&&a.lines[0]){const side=R.ff.split(' ')[1];const toM=cp=>side==='w'?cp:-cp;const wb=wp(toM(b.lines[0].cp)),wa=wp(toM(a.lines[0].cp));const drop=wb-wa;ok=drop<5;note=ok?' (Different from the engine\'s top move, but just as good.)':'';if(!ok){lastRef={fen:f,pv:a.lines[0].pv};const st=lineStory(f,a.lines[0].pv,8);bad=`${same?'That\'s the same move you played in the game. ':''}${st} <span class="tip">(Your chances: ${Math.round(wb)}% → ${Math.round(wa)}%.)</span><br><button class="punb sm2" id="rshowme">\u25B6 Show me what happens</button> <span id="rcap" class="tip"></span>`}}}
+  if(!ok&&E.ok){checking=true;ui('Checking with the engine…');const b=await analyse(R.ff,12,1),a=await analyse(f,12,1);checking=false;if(b&&a&&b.lines[0]&&a.lines[0]){const side=R.ff.split(' ')[1];const toM=cp=>side==='w'?cp:-cp;const wb=wp(toM(b.lines[0].cp)),wa=wp(toM(a.lines[0].cp));const drop=wb-wa;ok=drop<5;note=ok?' (Different from the engine\'s top move, but just as good.)':'';if(!ok){lastRef={fen:f,pv:a.lines[0].pv};const st=lineStory(f,a.lines[0].pv,12);bad=`${same?'That\'s the same move you played in the game. ':''}${st} <span class="tip">(Your chances: ${Math.round(wb)}% → ${Math.round(wa)}%.)</span><br><button class="punb sm2" id="rshowme">\u25B6 Show me what happens</button> <span id="rcap" class="tip"></span>`}}}
   if(ok){rs[i]=1;store.set('retry_ok',rs);srUpdate(i,true);bump('retry');sfx('good');flash(true);draw(f,R.flip,{f:m.from,t:m.to,mark:{[m.to]:'okq'}});M.onMove=null;ui(`<span class="good">Fixed!</span> ${fmt(m.san)}${note}. ${R.xs?fmt(R.xs.why):''}`)}
   else{tries++;if(tries===1)srUpdate(i,false);sfx('bad');flash(false);draw(R.ff,R.flip,{mark:{[m.to]:'badq'}});ui(`<span class="bad">${esc(m.san)} isn't good enough.</span> ${bad||(tries>=2?'Try the hint.':'Check what your opponent threatens first.')}${bad&&tries>=2?' Try the hint.':''}`);const sm=$("rshowme");if(sm&&lastRef)sm.onclick=()=>{const keep=M.onMove;M.onMove=null;sm.disabled=true;playLine(lastRef.fen,lastRef.pv,R.flip,'rcap',()=>{sm.disabled=false;sm.textContent='\u21BA Back to the puzzle';sm.onclick=()=>{stopTimers();draw(R.ff,R.flip);M.onMove=keep;sm.remove();const rc=$("rcap");if(rc)rc.textContent=''}})}}}};
  draw(R.ff,R.flip);setCtl(false);setEval(null);RENDER=()=>retry(i);ui('')}
@@ -865,16 +865,35 @@ function revealPuzzle(p,backLabel,onBack){const {steps}=puzzleSteps(p);let playi
   $("aplay").onclick=()=>{if(playing){playing=false;stopTimers();LV.render();return}playing=true;if(LV.st>=N)LV.st=1;stopTimers();timers.push(setInterval(()=>{if(!LV||LV.st>=LV.steps.length-1){playing=false;stopTimers();if(LV)LV.render();return}lvGo(LV.st+1,true);sfx('move')},1300));LV.render()}}})}
 
 /* ======================= plain-English story of a line + board player ======================= */
-function lineStory(fen,pv,n){const c=mkC(fen);const youCol=c.turn()==='w'?'b':'w';const mv=[];for(const u of pv.slice(0,n||8)){const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;m.mate=c.in_checkmate();m.chk=c.in_check();mv.push(m)}
- const they=mv.filter(m=>m.color!==youCol),you=mv.filter(m=>m.color===youCol);
- if(they.some(m=>m.mate))return 'They get a checkmate.';
- const pawnRun={};they.filter(m=>m.piece==='p').forEach(m=>{pawnRun[m.from[0]]=(pawnRun[m.from[0]]||0)+1});
- const prom=they.find(m=>m.promotion);const runF=Object.keys(pawnRun).find(f=>pawnRun[f]>=2);
- if(prom||runF){const f=(prom?prom.to:runF)[0];return `Their ${f}-pawn runs down the board to make a new queen, and your pieces are too far away to stop it.`}
+function sqXY(sq){return["abcdefgh".indexOf(sq[0]),+sq[1]-1]}const xyS=(x,y)=>"abcdefgh"[x]+(y+1);
+function attacksSq(c,from,to){const p=c.get(from);if(!p)return false;const[a,b]=sqXY(from),[x,y]=sqXY(to);const dx=x-a,dy=y-b;if(!dx&&!dy)return false;
+ if(p.type==='p'){const dir=p.color==='w'?1:-1;return dy===dir&&Math.abs(dx)===1}
+ if(p.type==='n')return(Math.abs(dx)===1&&Math.abs(dy)===2)||(Math.abs(dx)===2&&Math.abs(dy)===1);
+ if(p.type==='k')return Math.max(Math.abs(dx),Math.abs(dy))===1;
+ const diag=Math.abs(dx)===Math.abs(dy),orth=dx===0||dy===0;if(p.type==='b'&&!diag)return false;if(p.type==='r'&&!orth)return false;if(p.type==='q'&&!diag&&!orth)return false;
+ const sx=Math.sign(dx),sy=Math.sign(dy);let cx=a+sx,cy=b+sy;while(cx!==x||cy!==y){if(c.get(xyS(cx,cy)))return false;cx+=sx;cy+=sy}return true}
+function attackers(c,sq,color){const out=[];for(let x=0;x<8;x++)for(let y=0;y<8;y++){const s=xyS(x,y),p=c.get(s);if(p&&p.color===color&&attacksSq(c,s,sq))out.push({sq:s,t:p.type})}return out}
+function findPin(c,from,mine){const p=c.get(from);if(!p||!'brq'.includes(p.type))return null;const dirs=[];if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);const[a,b]=sqXY(from);
+ for(const[sx,sy]of dirs){let x=a+sx,y=b+sy,first=null;while(x>=0&&x<8&&y>=0&&y<8){const q=c.get(xyS(x,y));if(q){if(!first){if(q.color!==mine)break;first={sq:xyS(x,y),t:q.type}}else{if(q.color===mine&&(q.type==='k'||VAL[q.type]>VAL[first.t]))return{pinned:first,behind:{sq:xyS(x,y),t:q.type}};break}}x+=sx;y+=sy}}return null}
+function lineStory(fen,pv,n){const c=mkC(fen);const youCol=c.turn()==='w'?'b':'w';const themC=youCol==='w'?'b':'w';const mv=[];for(const u of pv.slice(0,n||12)){const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;m.mate=c.in_checkmate();m.chk=c.in_check();mv.push(m)}
+ const they=mv.filter(m=>m.color!==youCol),you=mv.filter(m=>m.color===youCol);const r0=mv[0];
+ if(they.some(m=>m.mate))return `They get a checkmate${r0?' starting with '+r0.san:''}.`;
  const won=they.filter(m=>m.captured).map(m=>m.captured),lost=you.filter(m=>m.captured).map(m=>m.captured);const net=sumv(won)-sumv(lost);
- if(net>=1){const big=they.filter(m=>m.captured).sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];return `They win your ${NM[big.captured]} (on ${big.to})${lost.length?', and you only get '+plist(lost)+' back':''}.`}
- if(they.filter(m=>m.chk).length>=2)return 'They start checking your king, and your position falls apart.';
- return 'Their pieces become much more active and you end up just defending.'}
+ // position right after their reply
+ const c1=mkC(fen);if(r0)c1.move(r0.san);
+ const pin=r0?findPin(c1,r0.to,youCol):null;
+ if(pin&&pin.pinned.t!=='p'){const pinTxt=`${r0.san} pins your ${NM[pin.pinned.t]} on ${pin.pinned.sq} to your ${NM[pin.behind.t]} on ${pin.behind.sq}: the ${NM[pin.pinned.t]} can't move${pin.behind.t==='k'?' at all':' without losing the '+NM[pin.behind.t]}.`;
+  return pinTxt+(net>=1?` Then they pile up on it and win ${plist(won)}${lost.length?' (you only get '+plist(lost)+')':''}.`:` They can attack it again and again while it's stuck.`)}
+ if(r0){const tg=attacksAfter(c1.fen(),r0.to).filter(a=>a.t!=='p');if(tg.length>=2)return `${r0.san} attacks your ${NM[tg[0].t]} on ${tg[0].sq} and your ${NM[tg[1].t]} on ${tg[1].sq} at the same time (a fork). You can't save both.`}
+ if(net>=3){const big=they.filter(m=>m.captured).sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];return `${r0?r0.san+' starts it. ':''}They end up winning your ${NM[big.captured]} (on ${big.to})${lost.length?', and you only get '+plist(lost)+' back':''}.`}
+ // under-defended pieces after reply
+ if(r0){for(let x=0;x<8;x++)for(let y=0;y<8;y++){const s=xyS(x,y),p=c1.get(s);if(!p||p.color!==youCol||p.type==='k'||p.type==='p')continue;const A=attackers(c1,s,themC),Dd=attackers(c1,s,youCol);if(A.length&&(A.length>Dd.length||A.some(a=>VAL[a.t]<VAL[p.type]))){{const ch=A.filter(a=>VAL[a.t]<VAL[p.type]).sort((u,v)=>VAL[u.t]-VAL[v.t])[0];return ch?`After ${r0.san}, their ${NM[ch.t]} on ${ch.sq} attacks your ${NM[p.type]} on ${s}. A ${NM[ch.t]} is worth less, so your ${NM[p.type]} has to run away, and you lose time (or the piece).`:`After ${r0.san}, your ${NM[p.type]} on ${s} is attacked ${A.length} times but defended only ${Dd.length} time${Dd.length===1?'':'s'}, so they can win it.`}}}}
+ if(net>=1){const big=they.filter(m=>m.captured).sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];return `${r0?r0.san+' starts it. ':''}They end up winning your ${NM[big.captured]} (on ${big.to})${lost.length?', and you only get '+plist(lost)+' back':''}.`}
+ const pawnRun={};they.filter(m=>m.piece==='p').forEach(m=>{pawnRun[m.from[0]]=(pawnRun[m.from[0]]||0)+1});const prom=they.find(m=>m.promotion);const runF=Object.keys(pawnRun).find(f=>pawnRun[f]>=3);
+ if(prom||runF){const f=(prom?prom.to:runF)[0];return `Their ${f}-pawn runs down the board to make a new queen.`}
+ if(they.filter(m=>m.chk).length>=2)return `${r0?r0.san+' starts an attack: ':''}they keep checking your king and your position falls apart.`;
+ return r0?`${r0.san}: ${describe(fen,r0.san)}. The engine says this gives them a much better position: their pieces get active while yours are stuck.`:'It gives them a much better position.'}
+
 function playLine(fen,pv,fl,capEl,done){stopTimers();const c=mkC(fen);const youCol=c.turn()==='w'?'b':'w';const steps=[];for(const u of pv.slice(0,8)){const b=c.fen();const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;steps.push({m,ff:c.fen(),who:m.color===youCol?'You':'They',txt:plainWords(m.san)})}
  let k=0;const show=()=>{if(k>=steps.length){stopTimers();if(done)done();return}const s=steps[k++];draw(s.ff,fl,{f:s.m.from,t:s.m.to,anim:true,mark:s.m.captured?{[s.m.to]:'badq'}:{}});sfx(s.m.captured?'cap':'move');
   if(capEl&&$(capEl))$(capEl).innerHTML=`<b>${k}/${steps.length}</b> · <b style="color:${s.who==='They'?'var(--bad)':'var(--good)'}">${s.who}:</b> ${esc(s.txt)}`};
