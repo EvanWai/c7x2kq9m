@@ -886,24 +886,21 @@ function attacksSq(c,from,to){const p=c.get(from);if(!p)return false;const[a,b]=
 function attackers(c,sq,color){const out=[];for(let x=0;x<8;x++)for(let y=0;y<8;y++){const s=xyS(x,y),p=c.get(s);if(p&&p.color===color&&attacksSq(c,s,sq))out.push({sq:s,t:p.type})}return out}
 function findPin(c,from,mine){const p=c.get(from);if(!p||!'brq'.includes(p.type))return null;const dirs=[];if(p.type!=='r')dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);if(p.type!=='b')dirs.push([1,0],[-1,0],[0,1],[0,-1]);const[a,b]=sqXY(from);
  for(const[sx,sy]of dirs){let x=a+sx,y=b+sy,first=null;while(x>=0&&x<8&&y>=0&&y<8){const q=c.get(xyS(x,y));if(q){if(!first){if(q.color!==mine)break;first={sq:xyS(x,y),t:q.type}}else{if(q.color===mine&&(q.type==='k'||VAL[q.type]>VAL[first.t]))return{pinned:first,behind:{sq:xyS(x,y),t:q.type}};break}}x+=sx;y+=sy}}return null}
-function lineStory(fen,pv,n){const c=mkC(fen);const youCol=c.turn()==='w'?'b':'w';const themC=youCol==='w'?'b':'w';const mv=[];for(const u of pv.slice(0,n||12)){const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;m.mate=c.in_checkmate();m.chk=c.in_check();mv.push(m)}
- const they=mv.filter(m=>m.color!==youCol),you=mv.filter(m=>m.color===youCol);const r0=mv[0];
- if(they.some(m=>m.mate))return `They get a checkmate${r0?' starting with '+r0.san:''}.`;
- const won=they.filter(m=>m.captured).map(m=>m.captured),lost=you.filter(m=>m.captured).map(m=>m.captured);const net=sumv(won)-sumv(lost);
- // position right after their reply
- const c1=mkC(fen);if(r0)c1.move(r0.san);
- const pin=r0?findPin(c1,r0.to,youCol):null;
- if(pin&&pin.pinned.t!=='p'){const pinTxt=`${r0.san} pins your ${NM[pin.pinned.t]} on ${pin.pinned.sq} to your ${NM[pin.behind.t]} on ${pin.behind.sq}: the ${NM[pin.pinned.t]} can't move${pin.behind.t==='k'?' at all':' without losing the '+NM[pin.behind.t]}.`;
-  return pinTxt+(net>=1?` Then they pile up on it and win ${plist(won)}${lost.length?' (you only get '+plist(lost)+')':''}.`:` They can attack it again and again while it's stuck.`)}
- if(r0){const tg=attacksAfter(c1.fen(),r0.to).filter(a=>a.t!=='p');if(tg.length>=2)return `${r0.san} attacks your ${NM[tg[0].t]} on ${tg[0].sq} and your ${NM[tg[1].t]} on ${tg[1].sq} at the same time (a fork). You can't save both.`}
- if(net>=3){const big=they.filter(m=>m.captured).sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];return `${r0?r0.san+' starts it. ':''}They end up winning your ${NM[big.captured]} (on ${big.to})${lost.length?', and you only get '+plist(lost)+' back':''}.`}
- // under-defended pieces after reply
- if(r0){for(let x=0;x<8;x++)for(let y=0;y<8;y++){const s=xyS(x,y),p=c1.get(s);if(!p||p.color!==youCol||p.type==='k'||p.type==='p')continue;const A=attackers(c1,s,themC),Dd=attackers(c1,s,youCol);if(A.length&&(A.length>Dd.length||A.some(a=>VAL[a.t]<VAL[p.type]))){{const ch=A.filter(a=>VAL[a.t]<VAL[p.type]).sort((u,v)=>VAL[u.t]-VAL[v.t])[0];return ch?`After ${r0.san}, their ${NM[ch.t]} on ${ch.sq} attacks your ${NM[p.type]} on ${s}. A ${NM[ch.t]} is worth less, so your ${NM[p.type]} has to run away, and you lose time (or the piece).`:`After ${r0.san}, your ${NM[p.type]} on ${s} is attacked ${A.length} times but defended only ${Dd.length} time${Dd.length===1?'':'s'}, so they can win it.`}}}}
- if(net>=1){const big=they.filter(m=>m.captured).sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];return `${r0?r0.san+' starts it. ':''}They end up winning your ${NM[big.captured]} (on ${big.to})${lost.length?', and you only get '+plist(lost)+' back':''}.`}
- const pawnRun={};they.filter(m=>m.piece==='p').forEach(m=>{pawnRun[m.from[0]]=(pawnRun[m.from[0]]||0)+1});const prom=they.find(m=>m.promotion);const runF=Object.keys(pawnRun).find(f=>pawnRun[f]>=3);
- if(prom||runF){const f=(prom?prom.to:runF)[0];return `Their ${f}-pawn runs down the board to make a new queen.`}
- if(they.filter(m=>m.chk).length>=2)return `${r0?r0.san+' starts an attack: ':''}they keep checking your king and your position falls apart.`;
- return r0?`${r0.san}: ${describe(fen,r0.san)}. The engine says this gives them a much better position: their pieces get active while yours are stuck.`:'It gives them a much better position.'}
+function lineStory(fen,pv,n){const c=mkC(fen);if(!c)return'';const youCol=c.turn()==='w'?'b':'w';const mv=[];for(const u of pv.slice(0,n||12)){const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;m.mate=c.in_checkmate();m.chk=c.in_check();mv.push(m)}
+ const r0=mv[0];if(!r0)return'';const they=mv.filter(m=>m.color!==youCol),you=mv.filter(m=>m.color===youCol);
+ const first=`They answer ${r0.san}: ${describe(fen,r0.san)}.`.replace('!.','!');
+ if(they.some(m=>m.mate)){const k=mv.findIndex(m=>m.mate);return k===0?first:`${first} It leads to checkmate in ${Math.ceil((k+1)/2)} moves.`}
+ const won=they.filter(m=>m.captured),lost=you.filter(m=>m.captured);const net=sumv(won.map(m=>m.captured))-sumv(lost.map(m=>m.captured));
+ // pin: only if the pinned piece really is lost later in the line
+ const c1=mkC(fen);c1.move(r0.san);const pin=findPin(c1,r0.to,youCol);
+ if(pin&&pin.pinned.t!=='p'&&won.some(m=>m.to===pin.pinned.sq)&&net>=1)return `${r0.san} pins your ${NM[pin.pinned.t]} on ${pin.pinned.sq} to your ${NM[pin.behind.t]} on ${pin.behind.sq}, so it can't move. They win it later in the line: overall you lose ${plist(won.map(m=>m.captured))}${lost.length?' and only win '+plist(lost.map(m=>m.captured))+' back':''}.`;
+ if(net>=1){const big=won.slice().sort((a,b)=>VAL[b.captured]-VAL[a.captured])[0];
+  const W={1:'a pawn',2:'two pawns',3:'a piece (knight or bishop)',4:'a piece and a pawn',5:'a rook',6:'a rook and a pawn',7:'a rook and two pawns'};const amt=W[net]||(net>=8?'about a queen':net+' points');return VAL[big.captured]<=net?`${first} Play it out and they win your ${NM[big.captured]} on ${big.to} (${big.san}). You end up ${amt} down.`:`${first} After all the trades in the line, you end up ${amt} down.`}
+ const prom=they.find(m=>m.promotion);if(prom)return `${first} Their pawn goes all the way and becomes a queen on ${prom.to}.`;
+ const pawnRun={};they.filter(m=>m.piece==='p').forEach(m=>{pawnRun[m.from[0]]=(pawnRun[m.from[0]]||0)+1});const runF=Object.keys(pawnRun).find(f=>pawnRun[f]>=3);
+ if(runF)return `${first} Then their ${runF}-pawn keeps running towards your back rank and you can't stop it in time.`;
+ if(they.filter(m=>m.chk).length>=2)return `${first} Then they keep checking your king and you can't organise a defence.`;
+ return `${first} You don't lose material straight away, but their position becomes much better. Press "Show me" to watch the line.`}
 
 function playLine(fen,pv,fl,capEl,done){stopTimers();const c=mkC(fen);const youCol=c.turn()==='w'?'b':'w';const steps=[];for(const u of pv.slice(0,8)){const b=c.fen();const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});if(!m)break;steps.push({m,ff:c.fen(),who:m.color===youCol?'You':'They',txt:plainWords(m.san)})}
  let k=0;const show=()=>{if(k>=steps.length){stopTimers();if(done)done();return}const s=steps[k++];draw(s.ff,fl,{f:s.m.from,t:s.m.to,anim:true,mark:s.m.captured?{[s.m.to]:'badq'}:{}});sfx(s.m.captured?'cap':'move');
